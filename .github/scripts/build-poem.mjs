@@ -10,6 +10,7 @@ const TEAMS = new Set(['ravens', 'bengals', 'browns', 'steelers', 'mixed'])
 export function parseIssue(issue) {
   const labels = {
     'Week number': 'week',
+    'Week override (optional)': 'week',
     'Season year': 'season',
     'Date': 'date',
     'Date override (optional)': 'date',
@@ -136,17 +137,42 @@ export async function downloadPhoto(value, fetcher = fetch) {
   throw new Error('An image download redirected too many times. Please reattach it.')
 }
 
+export async function inferWeek(date, season, root) {
+  const dir = join(root, 'content', 'poems')
+  const names = await readdir(dir).catch(error => {
+    if (error.code === 'ENOENT') return []
+    throw error
+  })
+  const anchors = []
+  const sunday = value => {
+    const day = new Date(`${value}T00:00:00Z`)
+    return day.getTime() - day.getUTCDay() * 86400000
+  }
+  for (const name of names.filter(name => name.startsWith(`${season}-week-`) && name.endsWith('.md'))) {
+    const raw = await readFile(join(dir, name), 'utf8')
+    const metadata = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? ''
+    const week = Number(metadata.match(/^week: (\d+)\s*$/m)?.[1])
+    const posted = metadata.match(/^date: (\d{4}-\d{2}-\d{2})\s*$/m)?.[1]
+    if (week >= 1 && week <= 18 && posted && Number.isFinite(sunday(posted))) anchors.push({ week, start: sunday(posted) - (week - 1) * 604800000 })
+  }
+  anchors.sort((a, b) => a.week - b.week || a.start - b.start)
+  if (!anchors.length) throw new Error('For the first recap of a new season, fill in Week override once to establish its calendar.')
+  const week = Math.floor((sunday(date) - anchors[0].start) / 604800000) + 1
+  if (week < 1 || week > 18) throw new Error('This date is outside the regular-season recap calendar. Fill in Week override for an offseason or playoff recap.')
+  return String(week)
+}
+
 export async function buildPoem(data, root = process.cwd(), fetcher = fetch) {
-  const week = field(data, 'week')
   const season = field(data, 'season')
   const date = field(data, 'date')
   const title = field(data, 'title')
   const matchup = field(data, 'matchup')
   const accent = field(data, 'accentTeam', 'mixed').toLowerCase()
   const { body: poem, urls: inlinePhotos } = extractPoemPhotos(field(data, 'poem'))
-  if (!/^\d{1,2}$/.test(week) || Number(week) < 1 || Number(week) > 30) throw new Error('Week must be a number from 1 to 30.')
   if (!/^\d{4}$/.test(season)) throw new Error('Season must be a four-digit year.')
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) throw new Error('Date must be a real date in YYYY-MM-DD format.')
+  const week = field(data, 'week') || await inferWeek(date, season, root)
+  if (!/^\d{1,2}$/.test(week) || Number(week) < 1 || Number(week) > 30) throw new Error('Week must be a number from 1 to 30.')
   if (!title || /[\r\n]/.test(title + matchup)) throw new Error('Enter a title and keep title/matchup on one line.')
   if (!poem) throw new Error('The poem cannot be empty.')
   if (!TEAMS.has(accent)) throw new Error('Choose a valid team spotlight.')

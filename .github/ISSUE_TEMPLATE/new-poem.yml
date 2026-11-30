@@ -1,5 +1,5 @@
 name: New Poem
-description: Publish your weekly recap and photos. Date and season are handled automatically.
+description: Publish your weekly recap and photos. Date, season, and week are handled automatically.
 labels: ["new-poem"]
 body:
   - type: markdown
@@ -10,10 +10,11 @@ body:
   - type: input
     id: week
     attributes:
-      label: Week number
-      placeholder: "12"
+      label: Week override (optional)
+      description: Leave blank to derive the week from the date and this season's recaps (Sunday–Saturday posting windows). Use this for early/late recaps, playoffs, or the first recap of a new season.
+      placeholder: Leave blank for automatic
     validations:
-      required: true
+      required: false
   - type: dropdown
     id: accentTeam
     attributes:

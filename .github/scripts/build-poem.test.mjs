@@ -30,6 +30,19 @@ test('simplified issue derives Eastern submission date, season, and title', asyn
   assert.ok(text.includes('matchup: ""'))
 })
 
+test('automatic recap weeks align Sunday through Saturday and respect overrides', async t => {
+  const root = await workspace(t)
+  await buildPoem({ ...data, week: '1', date: '2026-09-14' }, root)
+  for (const [date, week] of [['2026-09-19', '01'], ['2026-09-20', '02'], ['2026-09-21', '02'], ['2026-09-22', '02'], ['2026-11-30', '12'], ['2027-01-11', '18']]) {
+    assert.equal((await buildPoem({ ...data, week: '', date }, root)).slug, `2026-week-${week}`)
+  }
+  assert.equal((await buildPoem({ ...data, week: '11', date: '2026-11-30' }, root)).slug, '2026-week-11')
+  await assert.rejects(buildPoem({ ...data, week: '', date: '2026-08-01' }, root), /outside/)
+  await assert.rejects(buildPoem({ ...data, week: '', season: '2027', date: '2027-09-13' }, root), /first recap/)
+  const parsed = parseIssue({ ...simpleIssue, body: simpleIssue.body.replace('### Week number\n\n12', '### Week override (optional)\n\n_No response_') })
+  assert.equal((await buildPoem(parsed, root)).slug, '2026-week-12')
+})
+
 test('title-only edits use the new title but preserve submission date and season', () => {
   const parsed = parseIssue({ ...simpleIssue, title: 'Updated title', updated_at: '2027-09-01T12:00:00Z' })
   assert.equal(parsed.title, 'Updated title')

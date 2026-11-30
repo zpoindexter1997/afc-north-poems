@@ -47,13 +47,18 @@ publishes automatically to GitHub Pages whenever you add a new poem.
 
 1. Go to your repo → **Issues** → **New issue** → pick the **New Poem**
    template.
-2. Use the **issue title** as the poem title. Fill in the week number, choose
+2. Use the **issue title** as the poem title. Choose
    the highlighted team, and paste your poem (including games and scores).
    The posting date comes from the issue's original submission date in Eastern
    time, and the season is derived automatically. January/February recaps use
    the previous year’s season. There is no separate title, season, or matchup field.
    Leave **Date override** blank unless you're posting an older recap; one
    YYYY-MM-DD date supplies both the posting date and season.
+   **Week override** is also optional: the week is calculated from that date
+   using the season's earliest numbered recap as its reference. Sunday through
+   Saturday are one recap week, keeping Sunday/Monday/Tuesday posts together.
+   Enter a week once for the first recap of a new season. Use the override for
+   unusually early/late posts or playoffs; out-of-season dates require it.
 3. In **Postgame reel photos (optional)**, drag in photos, paste screenshots, or
    use GitHub's attachment picker. Wait for uploads to finish and leave the
    generated links intact. Photos pasted into **The poem** field work too:
