@@ -1,50 +1,24 @@
 name: New Poem
-description: Submit this week's AFC North recap poem — it auto-publishes to the site.
-title: "New poem"
+description: Publish your weekly recap and photos. Date and season are handled automatically.
 labels: ["new-poem"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        **Use the issue title above as your poem title.**
+        The posting date is set automatically when you submit (Eastern time), and the season is derived from it. January/February recaps use the previous season year. Editing later keeps the original date.
   - type: input
     id: week
     attributes:
       label: Week number
-      description: NFL week number (just the number)
-      placeholder: "5"
+      placeholder: "12"
     validations:
       required: true
-  - type: input
-    id: season
-    attributes:
-      label: Season year
-      placeholder: "2026"
-    validations:
-      required: true
-  - type: input
-    id: date
-    attributes:
-      label: Date
-      description: Date this recap is being posted (YYYY-MM-DD)
-      placeholder: "2026-10-06"
-    validations:
-      required: true
-  - type: input
-    id: title
-    attributes:
-      label: Poem title
-      placeholder: "Ravens Fumble Their Way to Glory"
-    validations:
-      required: true
-  - type: input
-    id: matchup
-    attributes:
-      label: Matchup or score line (optional)
-      placeholder: "BAL 24 - CIN 17"
-    validations:
-      required: false
   - type: dropdown
     id: accentTeam
     attributes:
       label: Which team's colors should theme this week's page?
-      description: All recaps cover the division. Pick the team in this week's spotlight, or mixed for the division-wide look.
+      description: Choose this week's spotlight team, or mixed for the whole division.
       options:
         - ravens
         - bengals
@@ -58,22 +32,21 @@ body:
     id: poem
     attributes:
       label: The poem
-      description: Paste your poem here. Line breaks are preserved. Photos pasted or dragged here are automatically moved into the postgame reel below the poem; you can also use the dedicated photos field.
-      placeholder: |
-        Roses are purple,
-        Violets are gold...
+      description: Paste your recap, including games and scores. You can drop photos here too — they automatically appear in the postgame reel.
     validations:
       required: true
   - type: textarea
     id: photos
     attributes:
       label: Postgame reel photos (optional)
-      description: |
-        Drag photos here, paste screenshots, or click the attachment button below this field.
-        Wait for uploads to finish before submitting. Leave GitHub's generated image links intact.
-        Photos appear in the order listed here, below the poem. PNG, JPG, GIF, or WebP; up to 10 photos, 10 MB each, 50 MB total.
-        Photos attached inside the poem appear first, followed by this field. Duplicate attachments appear only once. Limits apply across both fields.
-        To update photos later, edit this issue's body (not a comment). Remove an attachment from both fields to remove it from the reel.
-      placeholder: Drop your game photos or memes here — no filenames or code needed.
+      description: Drag photos here or paste screenshots. Wait for uploads to finish. Photos inside the poem appear first, then these; duplicates appear once. Up to 10 images total (PNG/JPG/GIF/WebP), 10 MB each, 50 MB combined. Edit the issue body later to change or remove attachments.
+    validations:
+      required: false
+  - type: input
+    id: date
+    attributes:
+      label: Date override (optional)
+      description: Leave blank for the submission date. Only fill this in for an older recap; the season is derived automatically from this date too.
+      placeholder: YYYY-MM-DD
     validations:
       required: false

@@ -3,13 +3,72 @@ import assert from 'node:assert/strict'
 import { copyFile, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { attachmentUrl, buildPoem, downloadPhoto, extractPoemPhotos, imageExtension, photoUrls } from './build-poem.mjs'
+import { attachmentUrl, buildPoem, downloadPhoto, extractPoemPhotos, imageExtension, parseIssue, photoUrls } from './build-poem.mjs'
 
 const first = 'https://github.com/user-attachments/assets/11111111-1111-1111-1111-111111111111'
 const second = 'https://github.com/user-attachments/assets/22222222-2222-2222-2222-222222222222'
 const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')
 const data = { week: '5', season: '2026', date: '2026-10-06', title: 'Z’s "North"', matchup: '_No response_', accentTeam: 'ravens', poem: 'First line,\nSecond line.\n\nNext stanza.' }
 const okFetch = async () => new Response(gif)
+
+const simpleIssue = {
+  title: 'The North Strikes Back',
+  created_at: '2026-12-01T02:00:00Z',
+  body: "### Week number\n\n12\n\n### Which team's colors should theme this week's page?\n\nsteelers\n\n### The poem\n\nFirst line\nSecond line\n\n### A heading inside the poem\n\nFinal stanza\n\n### Postgame reel photos (optional)\n\n_No response_\n\n### Date override (optional)\n\n_No response_",
+}
+
+test('simplified issue derives Eastern submission date, season, and title', async t => {
+  const parsed = parseIssue(simpleIssue)
+  assert.equal(parsed.title, simpleIssue.title)
+  assert.equal(parsed.date, '2026-11-30')
+  assert.equal(parsed.season, '2026')
+  assert.equal(parsed.poem, 'First line\nSecond line\n\n### A heading inside the poem\n\nFinal stanza')
+  const root = await workspace(t)
+  assert.equal((await buildPoem(parsed, root)).slug, '2026-week-12')
+  const text = await readFile(join(root, 'content/poems/2026-week-12.md'), 'utf8')
+  assert.ok(text.includes('title: "The North Strikes Back"'))
+  assert.ok(text.includes('matchup: ""'))
+})
+
+test('title-only edits use the new title but preserve submission date and season', () => {
+  const parsed = parseIssue({ ...simpleIssue, title: 'Updated title', updated_at: '2027-09-01T12:00:00Z' })
+  assert.equal(parsed.title, 'Updated title')
+  assert.equal(parsed.date, '2026-11-30')
+  assert.equal(parsed.season, '2026')
+})
+
+test('January and February use the prior season, with timezone boundary and DST coverage', () => {
+  for (const [created_at, date, season] of [
+    ['2027-01-01T02:00:00Z', '2026-12-31', '2026'],
+    ['2027-01-05T15:00:00Z', '2027-01-05', '2026'],
+    ['2027-02-08T15:00:00Z', '2027-02-08', '2026'],
+    ['2027-09-14T03:30:00Z', '2027-09-13', '2027'],
+  ]) {
+    const parsed = parseIssue({ ...simpleIssue, created_at })
+    assert.equal(parsed.date, date)
+    assert.equal(parsed.season, season)
+  }
+})
+
+test('one optional override supplies both date and season; invalid overrides fail', async t => {
+  const root = await workspace(t)
+  const body = simpleIssue.body.replace(/### Date override \(optional\)[\s\S]*$/, '### Date override (optional)\n\n2025-01-06')
+  const parsed = parseIssue({ ...simpleIssue, body })
+  assert.equal(parsed.date, '2025-01-06')
+  assert.equal(parsed.season, '2024')
+  assert.equal((await buildPoem(parsed, root)).slug, '2024-week-12')
+  await assert.rejects(buildPoem(parseIssue({ ...simpleIssue, body: body.replace('2025-01-06', '2025-02-30') }), root), /real date/)
+})
+
+test('legacy issues retain explicit title, date, season, and matchup on edits', () => {
+  const body = `### Week number\n\n5\n\n### Season year\n\n2024\n\n### Date\n\n2025-01-06\n\n### Poem title\n\nLegacy title\n\n### Matchup or score line (optional)\n\nBAL 24 - CIN 17\n\n### Which team's colors should theme this week's page?\n\nravens\n\n### The poem\n\nFirst line\nSecond line\n\n### Postgame reel photos (optional)\n\n![image](${first})`
+  const parsed = parseIssue({ ...simpleIssue, title: 'New poem', body })
+  assert.equal(parsed.title, 'Legacy title')
+  assert.equal(parsed.date, '2025-01-06')
+  assert.equal(parsed.season, '2024')
+  assert.equal(parsed.matchup, 'BAL 24 - CIN 17')
+  assert.deepEqual(photoUrls(parsed.photos), [first])
+})
 
 async function workspace(t) {
   const root = await mkdtemp(join(tmpdir(), 'poem-test-'))

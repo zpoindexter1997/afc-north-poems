@@ -47,8 +47,13 @@ publishes automatically to GitHub Pages whenever you add a new poem.
 
 1. Go to your repo → **Issues** → **New issue** → pick the **New Poem**
    template.
-2. Fill in the week number, season, date, title, matchup (optional), which
-   team's colors to theme the page with, and paste in your poem.
+2. Use the **issue title** as the poem title. Fill in the week number, choose
+   the highlighted team, and paste your poem (including games and scores).
+   The posting date comes from the issue's original submission date in Eastern
+   time, and the season is derived automatically. January/February recaps use
+   the previous year’s season. There is no separate title, season, or matchup field.
+   Leave **Date override** blank unless you're posting an older recap; one
+   YYYY-MM-DD date supplies both the posting date and season.
 3. In **Postgame reel photos (optional)**, drag in photos, paste screenshots, or
    use GitHub's attachment picker. Wait for uploads to finish and leave the
    generated links intact. Photos pasted into **The poem** field work too:
@@ -69,7 +74,10 @@ to remove those uploads. Remove an attachment from both the poem and photos
 fields to remove it; clearing all attachments removes all issue-uploaded photos
 for that poem. Existing photos imported from Word documents are preserved. Issue
 comments do not update the site. Use the same season/week when updating a poem;
-changing those fields creates a different poem rather than renaming the old one.
+changing the week or overriding the date into another season creates a different
+poem rather than renaming the old one. Editing the issue later does not advance
+its automatic posting date. Existing issues using the older form retain their
+explicit title, season, date, and matchup when edited.
 
 Use GitHub attachments, not links to external sites. If an image cannot be
 downloaded or validation fails, the automation leaves the published poem intact

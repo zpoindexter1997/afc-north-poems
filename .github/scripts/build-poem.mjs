@@ -1,4 +1,4 @@
-import { mkdir, readdir, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -6,6 +6,44 @@ const MAX_PHOTOS = 10
 const MAX_BYTES = 10 * 1024 * 1024
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024
 const TEAMS = new Set(['ravens', 'bengals', 'browns', 'steelers', 'mixed'])
+
+export function parseIssue(issue) {
+  const labels = {
+    'Week number': 'week',
+    'Season year': 'season',
+    'Date': 'date',
+    'Date override (optional)': 'date',
+    'Poem title': 'title',
+    'Matchup or score line (optional)': 'matchup',
+    "Which team's colors should theme this week's page?": 'accentTeam',
+    'The poem': 'poem',
+    'Postgame reel photos (optional)': 'photos',
+  }
+  const data = {}
+  let key
+  const lines = []
+  const save = () => { if (key) data[key] = lines.join('\n').trim(); lines.length = 0 }
+  for (const line of (issue.body ?? '').split(/\r?\n/)) {
+    const heading = line.startsWith('### ') ? line.slice(4).trim() : ''
+    const next = Object.hasOwn(labels, heading) ? labels[heading] : undefined
+    if (next) { save(); key = next } else lines.push(line)
+  }
+  save()
+  // Old submissions keep their explicit metadata; new ones use the issue title.
+  data.title = field(data, 'title', issue.title)
+  const created = new Date(issue.created_at)
+  if (Number.isNaN(created.getTime())) throw new Error('Issue creation date is missing or invalid.')
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(created)
+  const part = type => parts.find(p => p.type === type).value
+  data.date = field(data, 'date', `${part('year')}-${part('month')}-${part('day')}`)
+  // January/February recaps belong to the football season that started last fall.
+  const year = Number(data.date.slice(0, 4))
+  const month = Number(data.date.slice(5, 7))
+  data.season = field(data, 'season', String(year - (month <= 2 ? 1 : 0)))
+  return data
+}
 
 function field(data, key, fallback = '') {
   let value = data[key]
@@ -144,7 +182,8 @@ export async function buildPoem(data, root = process.cwd(), fetcher = fetch) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const result = await buildPoem(JSON.parse(process.env.JSON_STRING))
+    const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, 'utf8'))
+    const result = await buildPoem(parseIssue(event.issue))
     await writeFile(process.env.GITHUB_OUTPUT, `slug=${result.slug}\nphoto_count=${result.photoCount}\n`, { flag: 'a' })
     console.log(`Prepared ${result.slug} with ${result.photoCount} issue photos.`)
   } catch (error) {

@@ -37,16 +37,8 @@ jobs:
         with:
           node-version: 20
 
-      - name: Parse issue form
-        uses: stefanbuck/github-issue-parser@v3
-        id: issue-parser
-        with:
-          template-path: .github/ISSUE_TEMPLATE/new-poem.yml
-
       - name: Build poem and download photos
         id: build
-        env:
-          JSON_STRING: ${{ steps.issue-parser.outputs.jsonString }}
         run: node .github/scripts/build-poem.mjs
 
       - name: Commit and push
