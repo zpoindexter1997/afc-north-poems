@@ -3,13 +3,39 @@ import assert from 'node:assert/strict'
 import { copyFile, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { attachmentUrl, buildPoem, downloadPhoto, extractPoemPhotos, imageExtension, parseIssue, photoUrls } from './build-poem.mjs'
+import { attachmentUrl, buildPoem, cleanPoemFormatting, downloadPhoto, extractPoemPhotos, imageExtension, parseIssue, photoUrls } from './build-poem.mjs'
 
 const first = 'https://github.com/user-attachments/assets/11111111-1111-1111-1111-111111111111'
 const second = 'https://github.com/user-attachments/assets/22222222-2222-2222-2222-222222222222'
 const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')
 const data = { week: '5', season: '2026', date: '2026-10-06', title: 'Z’s "North"', matchup: '_No response_', accentTeam: 'ravens', poem: 'First line,\nSecond line.\n\nNext stanza.' }
 const okFetch = async () => new Response(gif)
+
+test('cleans generator Markdown and escaped formatting without changing poem words', () => {
+  const source = '\\# AFC North Recap Week 12 - 11/29/2026\\\n\\*"Thanksgiving Turmoil"\\*\\\n\\\n\\## Broncos @ Steelers — Ice Cream\\\n\\\nRodgers took the reins,  \\nAnother line.  \n\\*\\*27-5 — the Steel Curtain settled the score.\\*\\*\\\n\\\n\\---\\\n\\\n**Standings:** Bengals **8-3** | Steelers **7-4**'
+  const result = cleanPoemFormatting(source)
+  assert.ok(result.startsWith('AFC North Recap Week 12 - 11/29/2026\n"Thanksgiving Turmoil"\n\nBroncos @ Steelers — Ice Cream'))
+  assert.ok(result.includes('27-5 — the Steel Curtain settled the score.'))
+  assert.ok(result.endsWith('Standings: Bengals 8-3 | Steelers 7-4'))
+  assert.ok(!result.includes('**'))
+  assert.ok(!result.includes('\n---'))
+  assert.equal(cleanPoemFormatting(result), result)
+})
+
+test('preserves plain verse punctuation, scores, and stanza breaks', () => {
+  const plain = "We're 8-3 | they're 7-4 — that's football!\nC# and player_name stay.\n\nOne * lone star.\nA path: C:\\photos\\game.png"
+  assert.equal(cleanPoemFormatting(plain), plain)
+  assert.equal(cleanPoemFormatting('```markdown\n# Title\n\n***Victory***\n\n___Defeat___\n```'), 'Title\n\nVictory\n\nDefeat')
+  assert.equal(cleanPoemFormatting('Line one  \\\n\\\nLine two  '), 'Line one\n\nLine two')
+})
+
+test('formatted poem uploads still import images and save clean text', async t => {
+  const root = await workspace(t)
+  const result = await buildPoem({ ...data, poem: `# Game recap\n\n**27-5**\n\n---\n\n![Photo](${first})` }, root, okFetch)
+  assert.equal(result.photoCount, 1)
+  const saved = await readFile(join(root, 'content/poems/2026-week-05.md'), 'utf8')
+  assert.ok(saved.endsWith('Game recap\n\n27-5\n'))
+})
 
 const simpleIssue = {
   title: 'The North Strikes Back',

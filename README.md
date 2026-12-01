@@ -49,6 +49,9 @@ publishes automatically to GitHub Pages whenever you add a new poem.
    template.
 2. Use the **issue title** as the poem title. Choose
    the highlighted team, and paste your poem (including games and scores).
+   Markdown heading markers, bold/italic wrappers, separator rules, code fences,
+   and trailing formatting backslashes are removed automatically. Wording,
+   scores, and verse line breaks are retained, with blank lines between stanzas.
    The posting date comes from the issue's original submission date in Eastern
    time, and the season is derived automatically. January/February recaps use
    the previous year’s season. There is no separate title, season, or matchup field.

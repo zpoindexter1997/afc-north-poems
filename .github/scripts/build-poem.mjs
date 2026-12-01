@@ -7,6 +7,27 @@ const MAX_BYTES = 10 * 1024 * 1024
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024
 const TEAMS = new Set(['ravens', 'bengals', 'browns', 'steelers', 'mixed'])
 
+// The site renders verse as plain text, so discard presentation-only Markdown.
+// Keep scores, punctuation, words, and deliberate line/stanza breaks intact.
+export function cleanPoemFormatting(text) {
+  let cleaned = text.replace(/\r\n?/g, '\n')
+    .replace(/\\([#*_`~\-])/g, '$1')
+    .replace(/[ \t]*\\[ \t]*$/gm, '')
+    .replace(/^[ \t]*```(?:[\w-]+)?[ \t]*$/gm, '')
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/gm, '$1')
+    .replace(/^[ \t]*(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/gm, '')
+  // Match paired formatting markers, not standalone asterisks or underscores in words.
+  for (let pass = 0; pass < 3; pass++) {
+    cleaned = cleaned
+      .replace(/\*\*([^\n]+?)\*\*/g, '$1')
+      .replace(/(?<!\w)__([^\n]+?)__(?!\w)/g, '$1')
+      .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '$1')
+      .replace(/(?<!\w)_([^_\n]+)_(?!\w)/g, '$1')
+      .replace(/`([^`\n]+)`/g, '$1')
+  }
+  return cleaned.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim()
+}
+
 export function parseIssue(issue) {
   const labels = {
     'Week number': 'week',
@@ -168,7 +189,8 @@ export async function buildPoem(data, root = process.cwd(), fetcher = fetch) {
   const title = field(data, 'title')
   const matchup = field(data, 'matchup')
   const accent = field(data, 'accentTeam', 'mixed').toLowerCase()
-  const { body: poem, urls: inlinePhotos } = extractPoemPhotos(field(data, 'poem'))
+  const { body, urls: inlinePhotos } = extractPoemPhotos(field(data, 'poem'))
+  const poem = cleanPoemFormatting(body)
   if (!/^\d{4}$/.test(season)) throw new Error('Season must be a four-digit year.')
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) throw new Error('Date must be a real date in YYYY-MM-DD format.')
   const week = field(data, 'week') || await inferWeek(date, season, root)

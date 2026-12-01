@@ -33,7 +33,7 @@ body:
     id: poem
     attributes:
       label: The poem
-      description: Paste your recap, including games and scores. You can drop photos here too — they automatically appear in the postgame reel.
+      description: Paste your recap, including games and scores. Markdown headings, bold/italic markers, separator lines, and stray end-of-line backslashes are cleaned automatically. Photos dropped here appear in the postgame reel.
     validations:
       required: true
   - type: textarea
